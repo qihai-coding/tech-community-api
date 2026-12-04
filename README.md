@@ -73,7 +73,7 @@ cp config.yaml config.dev.yaml
 
 在 PowerShell（命令行环境）中也可使用 `Copy-Item config.yaml config.dev.yaml`。默认 `APP_ENV=dev`，程序优先读取 `config.dev.yaml`，不存在时读取 `config.yaml`；本地开发配置已被版本管理忽略。
 
-编辑 **`config.dev.yaml`**，替换原配置中的服务地址和凭据：
+编辑 **`config.dev.yaml`**，填入本地服务地址和凭据（公开模板中的凭据字段为空）：
 
 | 配置项 | 本地开发设置 |
 | --- | --- |
@@ -81,7 +81,7 @@ cp config.yaml config.dev.yaml
 | `database.host` / `database.port` | 可访问的数据库地址，例如 `127.0.0.1` / `3306` |
 | `database.username` / `database.password` | 有权访问 `hub` 的应用账号与密码 |
 | `database.database` | `hub`，与初始化脚本一致 |
-| `jwt.secret_key` | 自行生成的高强度随机密钥，不沿用仓库中的值 |
+| `jwt.secret_key` | 自行生成的高强度随机密钥 |
 | `minio.endpoint` | 对象存储接口地址，例如 `127.0.0.1:9000`，不带协议前缀 |
 | `minio.access_key_id` / `minio.secret_access_key` | 自有对象存储凭据 |
 | `minio.use_ssl` | 是否使用加密连接，与存储服务配置一致 |
@@ -94,7 +94,9 @@ cp config.yaml config.dev.yaml
 
 支持的环境变量会在文件加载后覆盖对应配置，包括 `SERVER_HOST`、`SERVER_PORT`、`SERVER_MODE`、`DB_HOST`、`DB_PORT`、`DB_USERNAME`、`DB_PASSWORD`、`DB_DATABASE`、`JWT_SECRET`、`MINIO_ENDPOINT`、`MINIO_ACCESS_KEY`、`MINIO_SECRET_KEY`、`MINIO_USE_SSL` 和 `CODE_EXECUTOR_API_URL` 等。完整范围以[配置加载器](internal/config/config.go)为准；程序不会自动加载 `.env` 文件。
 
-跨域来源、管理员设置和各桶访问地址应直接编辑本地配置文件。配置注释提及的 `CORS_ORIGINS` 当前没有对应的环境变量覆盖实现。
+应用在连接服务前要求设置 MySQL 密码、JWT 签名密钥及 MinIO 凭据。管理员用户名列表默认留空；如需创建管理员，在本地配置里设置用户名和初始密码，或通过 `ADMIN_INITIAL_PASSWORD` 提供密码。没设密码时不会自动创建账号。跨域来源和各桶访问地址应直接编辑本地配置文件。配置注释提及的 `CORS_ORIGINS` 当前没有对应的环境变量覆盖实现。
+
+开发数据生成器使用 `DB_USERNAME` 和 `DB_PASSWORD`，以及可选的 `DB_HOST`、`DB_PORT`、`DB_DATABASE`。仅在隔离的开发数据库运行。MinIO 清理工具要求显式提供 `MINIO_ENDPOINT`、`MINIO_ACCESS_KEY` 和 `MINIO_SECRET_KEY`，可用 `MINIO_USE_SSL` 启用 TLS；该工具会删除数据，不属于安装或验证步骤。
 
 ### 4. 启动与检查
 

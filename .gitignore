@@ -129,3 +129,7 @@ $RECYCLE.BIN/
 # Project specific
 uploads/
 static/uploads/
+
+# Python bytecode
+__pycache__/
+*.py[cod]

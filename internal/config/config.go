@@ -578,7 +578,7 @@ func getDefaultConfig() *Config {
 			HealthCheckClientTimeout: 3,
 		},
 		JWT: JWTConfig{
-			SecretKey:   getEnv("JWT_SECRET", "default_secret_key_change_in_production"),
+			SecretKey:   "",
 			ExpireHours: 24,
 			Issuer:      "community-api",
 		},
@@ -612,8 +612,8 @@ func getDefaultConfig() *Config {
 		},
 		Admin: AdminConfig{
 			Usernames:       []string{"admin"}, // 默认管理员
-			DefaultPassword: "admin123",        // 默认密码
-			EmailSuffix:     "@admin.local",    // 管理员邮箱后缀
+			DefaultPassword: "",
+			EmailSuffix:     "@admin.local", // 管理员邮箱后缀
 		},
 		CORS: CORSConfig{
 			AllowOrigins:     []string{"*"},
@@ -623,8 +623,8 @@ func getDefaultConfig() *Config {
 		},
 		MinIO: MinIOConfig{
 			Endpoint:         getEnv("MINIO_ENDPOINT", "localhost:9000"),
-			AccessKeyID:      getEnv("MINIO_ACCESS_KEY", "minioadmin"),
-			SecretAccessKey:  getEnv("MINIO_SECRET_KEY", "minioadmin"),
+			AccessKeyID:      "",
+			SecretAccessKey:  "",
 			UseSSL:           strings.ToLower(getEnv("MINIO_USE_SSL", "false")) == "true" || getEnv("MINIO_USE_SSL", "false") == "1",
 			OperationTimeout: 10,
 		},
@@ -962,6 +962,9 @@ func overrideWithEnvVars(config *Config) {
 	setEnvString(&config.JWT.SecretKey, "JWT_SECRET")
 	setEnvInt(&config.JWT.ExpireHours, "JWT_EXPIRE_HOURS")
 
+	// 初始管理员密码只在创建账号时使用。
+	setEnvString(&config.Admin.DefaultPassword, "ADMIN_INITIAL_PASSWORD")
+
 	// 日志配置
 	setEnvString(&config.Log.Level, "LOG_LEVEL")
 	setEnvString(&config.Log.Format, "LOG_FORMAT")
@@ -994,6 +997,19 @@ func getEnv(key, defaultValue string) string {
 		return value
 	}
 	return defaultValue
+}
+
+// ValidateCredentials checks required secrets before startup connects to external services.
+func (c *Config) ValidateCredentials() error {
+	switch {
+	case strings.TrimSpace(c.Database.Password) == "":
+		return fmt.Errorf("database.password or DB_PASSWORD is required")
+	case strings.TrimSpace(c.JWT.SecretKey) == "" || strings.TrimSpace(c.JWT.SecretKey) == "default_secret_key_change_in_production":
+		return fmt.Errorf("set jwt.secret_key or JWT_SECRET to a private signing key")
+	case strings.TrimSpace(c.MinIO.AccessKeyID) == "" || strings.TrimSpace(c.MinIO.SecretAccessKey) == "":
+		return fmt.Errorf("set MinIO credentials in local configuration or MINIO_ACCESS_KEY and MINIO_SECRET_KEY")
+	}
+	return nil
 }
 
 // Validate 验证配置并返回错误（如果无效）
@@ -1030,9 +1046,6 @@ func (c *Config) Validate() error {
 	}
 
 	// 验证JWT配置
-	if c.JWT.SecretKey == "" || c.JWT.SecretKey == "default_secret_key_change_in_production" {
-		fmt.Println("Warning: Using default JWT secret key. Change it in production!")
-	}
 	if c.JWT.ExpireHours <= 0 {
 		return fmt.Errorf("jwt.expire_hours must be positive")
 	}

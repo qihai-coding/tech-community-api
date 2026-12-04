@@ -1,11 +1,13 @@
 package main
 
 import (
+	cryptorand "crypto/rand"
 	"crypto/sha256"
 	"database/sql"
 	"fmt"
 	"log"
 	"math/rand"
+	"net"
 	"os"
 	"runtime"
 	"strconv"
@@ -13,16 +15,15 @@ import (
 	"sync"
 	"time"
 
-	_ "github.com/go-sql-driver/mysql"
+	"github.com/go-sql-driver/mysql"
 )
 
-const (
-	DB_HOST     = "192.168.137.129"
-	DB_PORT     = 3306
-	DB_USER     = "root"
-	DB_PASSWORD = "mysql_tmh8mY"
-	DB_NAME     = "hub"
-)
+func dbEnv(name, fallback string) string {
+	if value := os.Getenv(name); value != "" {
+		return value
+	}
+	return fallback
+}
 
 var (
 	USER_COUNT          = 120000 // 用户数量
@@ -116,15 +117,6 @@ var emailDomains = []string{
 	"blockchain.fin", "crypto.wallet", "virtual.reality", "augmented.world", "iot.devices", "edge.compute",
 	"quantum.bits", "nano.tech", "bio.informatics", "genomic.data", "proteomics.research", "drug.discovery",
 	"climate.model", "weather.forecast", "satellite.imaging", "space.exploration", "rocket.science", "astronomy.observatory",
-}
-
-var passwordCandidates = []string{
-	"Passw0rd!", "GoLang#2024", "HubTest@123", "P@ssword_1", "L0calTest!", "Sup3rSecure", "TestData#42", "GoLangR0cks", "Sh@dowMode!", "DataMock2025",
-	// 添加更多密码候选
-	"MyS3cur3P@ss", "T3st1ng!2024", "D3v3l0p3r#Key", "Syst3m@Admin", "Us3rAcc3ss$2024", "Cl0udS3rv!ce", "D@t@B@s3P@ss", "WebApp#Secure2024",
-	"ApiT0k3n!2024", "S3ssionK3y#Val", "Encr7pt10nK3y", "HashV@lu3$Salt", "Rand0m!Ch@rs", "Sp3c!@lCh@rs", "Num83r$ymb0ls", "Mix3dC@s3P@ss",
-	"C0mpl3x!P@ss", "Str0ng#K3yV@l", "S3cur3Us3r!2024", "Auth3nt!c@t3", "V3r!fyUs3r#24", "Acc3ssGr@nt3d", "P3rm!ss!0nSet", "R0l3B@s3d@ccess",
-	"MultiF@ct0r!2024", "Bi0m3tr!cK3y", "F@ceR3c0gn!t10n", "Fing3rPr!ntSc@n", "R3t1n@Sc@nK3y", "Iris$can#Data", "DN@S3qu3nc3", "Gen0m1cD@t@K3y",
 }
 
 var websiteSuffix = []string{"dev", "studio", "team", "space", "codes", "cloud", "app", "work", "zone", "lab",
@@ -704,8 +696,14 @@ func randomArticleContent(topic articleTopic, rnd *rand.Rand) string {
 	return builder.String()
 }
 
-func randomPasswordHash(rnd *rand.Rand) string {
-	return hashPassword(randomChoice(rnd, passwordCandidates))
+// Generated accounts have no shared or printed default password.
+func randomPasswordHash() string {
+	var credential [32]byte
+	if _, err := cryptorand.Read(credential[:]); err != nil {
+		log.Fatal("生成测试账号随机凭据失败: ", err)
+	}
+	hash := sha256.Sum256(credential[:])
+	return fmt.Sprintf("%x", hash)
 }
 
 func maybeString(rnd *rand.Rand, probability float64, value string) interface{} {
@@ -747,9 +745,20 @@ func main() {
 	fmt.Println("开始生成测试数据...")
 	startTime := time.Now()
 
-	dsn := fmt.Sprintf("%s:%s@tcp(%s:%d)/%s?charset=utf8mb4&parseTime=true&loc=Local",
-		DB_USER, DB_PASSWORD, DB_HOST, DB_PORT, DB_NAME)
-	db, err := sql.Open("mysql", dsn)
+	user, password := os.Getenv("DB_USERNAME"), os.Getenv("DB_PASSWORD")
+	if user == "" || password == "" {
+		log.Fatal("请为测试数据库设置 DB_USERNAME 和 DB_PASSWORD")
+	}
+	cfg := mysql.NewConfig()
+	cfg.User = user
+	cfg.Passwd = password
+	cfg.Net = "tcp"
+	cfg.Addr = net.JoinHostPort(dbEnv("DB_HOST", "127.0.0.1"), dbEnv("DB_PORT", "3306"))
+	cfg.DBName = dbEnv("DB_DATABASE", "hub")
+	cfg.Params = map[string]string{"charset": "utf8mb4"}
+	cfg.ParseTime = true
+	cfg.Loc = time.Local
+	db, err := sql.Open("mysql", cfg.FormatDSN())
 	if err != nil {
 		log.Fatal("数据库连接失败:", err)
 	}
@@ -776,12 +785,6 @@ func main() {
 	fmt.Printf("\n=== 数据生成完成 ===\n")
 	fmt.Printf("总耗时: %v\n", time.Since(startTime))
 	fmt.Println("🎉 所有数据生成完成！")
-}
-
-// hashPassword 生成密码哈希
-func hashPassword(password string) string {
-	hash := sha256.Sum256([]byte(password))
-	return fmt.Sprintf("%x", hash)
 }
 
 // generateUsers 生成用户数据
@@ -830,7 +833,7 @@ func generateUsers(db *sql.DB) {
 				usernameMutex.Unlock()
 			}
 
-			passwordHash := randomPasswordHash(rnd)
+			passwordHash := randomPasswordHash()
 			email := randomEmail(username, rnd)
 
 			role := "user"

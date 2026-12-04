@@ -4,18 +4,12 @@ import (
 	"context"
 	"fmt"
 	"log"
+	"os"
+	"strings"
 	"time"
 
 	"github.com/minio/minio-go/v7"
 	"github.com/minio/minio-go/v7/pkg/credentials"
-)
-
-// MinIO 连接配置（根据你的 config.yaml 修改）
-const (
-	endpoint        = "43.138.113.105:19000"
-	accessKeyID     = "minio"
-	secretAccessKey = "pmZMGPzY4ANyB6nn"
-	useSSL          = false
 )
 
 // 所有需要删除的桶
@@ -32,6 +26,15 @@ var allBuckets = []string{
 }
 
 func main() {
+	endpoint := os.Getenv("MINIO_ENDPOINT")
+	accessKeyID := os.Getenv("MINIO_ACCESS_KEY")
+	secretAccessKey := os.Getenv("MINIO_SECRET_KEY")
+	if endpoint == "" || accessKeyID == "" || secretAccessKey == "" {
+		log.Fatal("请显式设置 MINIO_ENDPOINT、MINIO_ACCESS_KEY 和 MINIO_SECRET_KEY")
+	}
+	tls := os.Getenv("MINIO_USE_SSL")
+	useSSL := strings.EqualFold(tls, "true") || tls == "1"
+
 	fmt.Println("🗑️  MinIO 清理工具 - 删除所有桶和数据")
 	fmt.Println("==================================================")
 	fmt.Printf("⚠️  警告：此操作将永久删除以下桶及其所有数据：\n")

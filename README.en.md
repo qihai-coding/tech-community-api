@@ -73,7 +73,7 @@ cp config.yaml config.dev.yaml
 
 In PowerShell, `Copy-Item config.yaml config.dev.yaml` is also supported. `APP_ENV` defaults to `dev`; the loader selects `config.dev.yaml` first and falls back to `config.yaml` when absent. The local development file is ignored by Git.
 
-Edit **`config.dev.yaml`** to replace the existing service addresses and credentials:
+Edit **`config.dev.yaml`** to set your service addresses and credentials (the public template leaves credentials blank):
 
 | Setting | Local development value |
 | --- | --- |
@@ -81,7 +81,7 @@ Edit **`config.dev.yaml`** to replace the existing service addresses and credent
 | `database.host` / `database.port` | Your database address, for example `127.0.0.1` / `3306` |
 | `database.username` / `database.password` | Application credentials with access to `hub` |
 | `database.database` | `hub`, matching the initialization script |
-| `jwt.secret_key` | Your own high-entropy random secret; replace the checked-in value |
+| `jwt.secret_key` | Your own high-entropy random secret |
 | `minio.endpoint` | Object storage API address, such as `127.0.0.1:9000`, without a URL scheme |
 | `minio.access_key_id` / `minio.secret_access_key` | Your own object storage credentials |
 | `minio.use_ssl` | Whether storage uses TLS; match the service configuration |
@@ -94,7 +94,9 @@ The seven buckets hold avatars, resource chunks, resource previews, document ima
 
 Supported environment variables override their corresponding settings after the file is loaded. These include `SERVER_HOST`, `SERVER_PORT`, `SERVER_MODE`, `DB_HOST`, `DB_PORT`, `DB_USERNAME`, `DB_PASSWORD`, `DB_DATABASE`, `JWT_SECRET`, `MINIO_ENDPOINT`, `MINIO_ACCESS_KEY`, `MINIO_SECRET_KEY`, `MINIO_USE_SSL` and `CODE_EXECUTOR_API_URL`. See the [configuration loader](internal/config/config.go) for the complete set. The application does not automatically load a `.env` file.
 
-Edit CORS origins, administrator settings and bucket URLs in the local configuration file. Although a configuration comment mentions `CORS_ORIGINS`, no corresponding environment override is currently implemented.
+Startup requires the MySQL password, a JWT signing key and MinIO credentials before connecting to services. The administrator list defaults to empty. To bootstrap administrators, set usernames locally and supply an initial password in local configuration or via `ADMIN_INITIAL_PASSWORD`. Without a password no accounts are created. Edit CORS origins and bucket URLs in the local configuration file. Although a configuration comment mentions `CORS_ORIGINS`, no corresponding environment override is currently implemented.
+
+Development data generators read `DB_USERNAME` and `DB_PASSWORD`, with optional `DB_HOST`, `DB_PORT` and `DB_DATABASE`. Use only an isolated development database. The destructive MinIO cleanup utility requires explicit `MINIO_ENDPOINT`, `MINIO_ACCESS_KEY` and `MINIO_SECRET_KEY`; `MINIO_USE_SSL` enables TLS. Do not run it as part of setup or validation.
 
 ### 4. Start and check
 

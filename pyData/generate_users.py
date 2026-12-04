@@ -1,5 +1,6 @@
 import random
 import hashlib
+import secrets
 import datetime
 import pymysql
 from faker import Faker
@@ -49,7 +50,7 @@ def generate_users():
                 # 用户名和邮箱
                 username = fake.user_name() + str(i)
                 email = fake.email()
-                password_hash = hash_password('123456')  # 默认密码
+                password_hash = hash_password(secrets.token_hex(32))  # 不使用共享默认密码
                 role = random.choices(roles, weights=[95, 5], k=1)[0]  # 95%普通用户，5%管理员
                 auth_status = 1  # 默认已认证
                 account_status = random.choices(account_statuses, weights=[5, 90, 5], k=1)[0]  # 5%禁用，90%正常，5%锁定

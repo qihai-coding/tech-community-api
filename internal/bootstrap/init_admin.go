@@ -2,6 +2,7 @@ package bootstrap
 
 import (
 	"context"
+	"strings"
 	"time"
 
 	"gin/internal/config"
@@ -18,12 +19,6 @@ func InitAdminAccounts(cfg *config.Config, userRepo *services.UserRepository) er
 
 	logger.Info("开始初始化管理员账号", "count", len(cfg.Admin.Usernames))
 
-	// 默认密码
-	defaultPassword := "admin123"
-	if cfg.Admin.DefaultPassword != "" {
-		defaultPassword = cfg.Admin.DefaultPassword
-	}
-
 	createdCount := 0
 	existsCount := 0
 
@@ -37,11 +32,16 @@ func InitAdminAccounts(cfg *config.Config, userRepo *services.UserRepository) er
 			continue
 		}
 
+		if strings.TrimSpace(cfg.Admin.DefaultPassword) == "" {
+			logger.Warn("未配置初始管理员密码，跳过创建", "username", username)
+			continue
+		}
+
 		// 不存在，创建管理员账号
 		logger.Info("创建管理员账号", "username", username)
 
 		// 加密密码
-		hashedPassword, err := utils.HashPassword(defaultPassword)
+		hashedPassword, err := utils.HashPassword(cfg.Admin.DefaultPassword)
 		if err != nil {
 			logger.Error("加密管理员密码失败", "username", username, "error", err.Error())
 			continue
@@ -70,8 +70,7 @@ func InitAdminAccounts(cfg *config.Config, userRepo *services.UserRepository) er
 
 		logger.Info("管理员账号创建成功",
 			"username", username,
-			"email", user.Email,
-			"defaultPassword", defaultPassword)
+			"email", user.Email)
 		createdCount++
 	}
 
