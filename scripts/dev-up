@@ -1,0 +1,50 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+cd "$(dirname "${BASH_SOURCE[0]}")/.."
+
+project=${COMPOSE_PROJECT_NAME:-tech-community-local}
+if [[ ! "$project" =~ ^[a-z0-9][a-z0-9_-]*$ ]]; then
+  printf 'Invalid COMPOSE_PROJECT_NAME.\n' >&2
+  exit 1
+fi
+
+if [[ -n "${COMMUNITY_WEB_CHECKOUT:-}" ]]; then
+  export COMMUNITY_WEB_CONTEXT
+  COMMUNITY_WEB_CONTEXT=$(cd "$COMMUNITY_WEB_CHECKOUT" && pwd -P)
+  if [[ ! -f "$COMMUNITY_WEB_CONTEXT/Dockerfile" ]]; then
+    printf 'The frontend checkout needs its container Dockerfile.\n' >&2
+    exit 1
+  fi
+else
+  web_revision=$(<scripts/web-revision)
+  if [[ ! "$web_revision" =~ ^[0-9a-f]{40}$ ]]; then
+    printf 'scripts/web-revision must contain the full frontend commit SHA.\n' >&2
+    exit 1
+  fi
+  export COMMUNITY_WEB_CONTEXT="https://github.com/qihai-coding/tech-community-web.git#$web_revision"
+fi
+
+umask 077
+mkdir -p .dev
+credentials=".dev/$project.env"
+if [[ ! -f "$credentials" ]]; then
+  temporary=$(mktemp .dev/credentials.XXXXXX)
+  trap 'rm -f "$temporary"' EXIT
+  for credential in DB_PASSWORD DB_ROOT_PASSWORD MINIO_PASSWORD JWT_SECRET; do
+    value=$(openssl rand -hex 32)
+    printf 'COMMUNITY_DEV_%s=%s\n' "$credential" "$value"
+  done > "$temporary"
+  if ! ln "$temporary" "$credentials" 2>/dev/null && [[ ! -f "$credentials" ]]; then
+    printf 'Could not initialize local Compose credentials.\n' >&2
+    exit 1
+  fi
+fi
+unset COMMUNITY_DEV_DB_PASSWORD COMMUNITY_DEV_DB_ROOT_PASSWORD COMMUNITY_DEV_MINIO_PASSWORD COMMUNITY_DEV_JWT_SECRET
+
+if (($#)); then
+  docker compose --project-name "$project" --env-file "$credentials" "$@"
+else
+  docker compose --project-name "$project" --env-file "$credentials" up --build --detach --wait --wait-timeout 180
+  printf 'Open the community at http://127.0.0.1:3000\n'
+fi

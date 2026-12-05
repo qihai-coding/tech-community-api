@@ -47,14 +47,32 @@ flowchart LR
 
 ## 快速开始
 
-### 1. 准备服务
+### Docker 本地开发
+
+在安装 Docker Compose v2.17 或更高版本和 OpenSSL 的 Bash 环境中运行：
+
+```sh
+git clone https://github.com/qihai-coding/tech-community-api.git
+cd tech-community-api
+./scripts/dev-up
+```
+
+打开 `http://127.0.0.1:3000`，注册本地测试账号即可使用。Compose 启动固定版本的前端、API、MySQL 8.4 和 MinIO。前端提供同源 `/api` 和 WebSocket 代理，MinIO 对象通过本机 `127.0.0.1:9000` 读取。首次启动会用 `sql/init_all_tables.sql` 初始化空数据库，然后由 API 创建七个存储桶。
+
+本地开发仅使用测试数据。脚本在 Git 忽略的 `.dev/` 目录生成并复用本地凭据。`./scripts/dev-up down` 停止服务并保留 MySQL、MinIO 的数据卷，重新运行 `./scripts/dev-up` 即可恢复。在线执行代码时可设置 `COMMUNITY_JUDGE0_URL` 指向容器可访问的 Judge0 服务。
+
+前端版本固定在 `scripts/web-revision`。联调前端改动时，可运行 `COMMUNITY_WEB_CHECKOUT=/path/to/tech-community-web ./scripts/dev-up` 使用本机前端检出，后续管理命令也沿用该设置。
+
+### 手动配置
+
+#### 1. 准备服务
 
 - Go **1.22.3 或更高版本**，对应模块声明的最低版本。
 - MySQL 数据库。初始化脚本使用存储过程和 `ngram`（多字符切分）全文索引解析器，数据库需支持这些能力；初始化账号需具备建库、建表、建索引和创建存储过程的权限。
 - 可访问的 MinIO 服务。应用凭据需具备检查、创建七个存储桶及设置桶策略的权限。
 - 如需在线执行代码，准备 Judge0 服务；仓库中的公共服务地址不构成可用性或配额保证。
 
-### 2. 获取代码与初始化数据库
+#### 2. 获取代码与初始化数据库
 
 ```sh
 git clone https://github.com/qihai-coding/tech-community-api.git
@@ -65,7 +83,7 @@ mysql -h 127.0.0.1 -u root -p -e "source sql/init_all_tables.sql"
 
 数据库命令适用于位于本机的 MySQL 服务，远程数据库需替换主机。密码通过提示输入。脚本创建并使用 **`hub`** 数据库，配置名称需与其一致；请先在空的开发数据库执行。`sql/clear_all_data.sql` 是清理数据脚本，不属于安装步骤。
 
-### 3. 创建本地配置
+#### 3. 创建本地配置
 
 ```sh
 cp config.yaml config.dev.yaml
@@ -98,7 +116,7 @@ cp config.yaml config.dev.yaml
 
 开发数据生成器使用 `DB_USERNAME` 和 `DB_PASSWORD`，以及可选的 `DB_HOST`、`DB_PORT`、`DB_DATABASE`。仅在隔离的开发数据库运行。MinIO 清理工具要求显式提供 `MINIO_ENDPOINT`、`MINIO_ACCESS_KEY` 和 `MINIO_SECRET_KEY`，可用 `MINIO_USE_SSL` 启用 TLS；该工具会删除数据，不属于安装或验证步骤。
 
-### 4. 启动与检查
+#### 4. 启动与检查
 
 在仓库根目录执行：
 
@@ -153,7 +171,7 @@ docs/assets/        仓库展示封面与可编辑矢量源图
 
 ## 运行说明
 
-- 管理员权限依据配置的用户名列表判定。管理员初始化流程会将新建账号的初始密码写入日志；请限制日志访问，并在首次登录后修改密码。相关行为见[初始化实现](internal/bootstrap/init_admin.go)。
+- 管理员权限依据配置的用户名列表判定。管理员初始化成功时记录用户名和邮箱。初始密码来自本地配置或 `ADMIN_INITIAL_PASSWORD`，首次登录后应修改。相关行为见[初始化实现](internal/bootstrap/init_admin.go)。
 - 当前配套前端的首页内容通知使用 `/api/ws`，后端实际注册 `/api/chat/ws`；该通知链路需对齐并联调，聊天室使用后者。
 - 上传与图片展示需要应用和浏览器都能访问相应的存储地址；配置存储服务地址时，也要同步更新各桶的访问地址。
 - 已实现的限流、缓存和指标不等于经过容量验收。封面为架构示意；完整部署、业务流程与性能需要在实际环境验证。
