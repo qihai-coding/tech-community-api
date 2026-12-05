@@ -1,0 +1,83 @@
+services:
+  mysql:
+    build:
+      context: ./sql
+      dockerfile_inline: |
+        FROM mysql:8.4
+        COPY --chmod=644 init_all_tables.sql /docker-entrypoint-initdb.d/01-community.sql
+    environment:
+      MYSQL_DATABASE: hub
+      MYSQL_USER: community
+      MYSQL_PASSWORD: ${COMMUNITY_DEV_DB_PASSWORD:?Run ./scripts/dev-up}
+      MYSQL_ROOT_PASSWORD: ${COMMUNITY_DEV_DB_ROOT_PASSWORD:?Run ./scripts/dev-up}
+    volumes:
+      - mysql-data:/var/lib/mysql
+    healthcheck:
+      test: [CMD-SHELL, 'MYSQL_PWD="$$MYSQL_PASSWORD" mysql -h 127.0.0.1 -u "$$MYSQL_USER" hub -e "SELECT 1 FROM user_auth LIMIT 1" >/dev/null']
+      interval: 3s
+      timeout: 3s
+      retries: 40
+
+  minio:
+    build:
+      context: ./docker
+      dockerfile: Minio.Dockerfile
+    environment:
+      MINIO_ROOT_USER: community-local
+      MINIO_ROOT_PASSWORD: ${COMMUNITY_DEV_MINIO_PASSWORD:?Run ./scripts/dev-up}
+    volumes:
+      - minio-data:/data
+    ports:
+      - '127.0.0.1:9000:9000'
+    healthcheck:
+      test: [CMD, wget, -Y, 'off', -q, -O, /dev/null, 'http://127.0.0.1:9000/minio/health/ready']
+      interval: 3s
+      timeout: 3s
+      retries: 20
+
+  api:
+    build: .
+    environment:
+      NO_PROXY: localhost,127.0.0.1,0.0.0.0,mysql,minio
+      APP_ENV: local-stack
+      SERVER_HOST: 0.0.0.0
+      SERVER_PORT: '3001'
+      SERVER_MODE: release
+      LOG_LEVEL: info
+      LOG_OUTPUT: stdout
+      DB_HOST: mysql
+      DB_USERNAME: community
+      DB_PASSWORD: ${COMMUNITY_DEV_DB_PASSWORD:?Run ./scripts/dev-up}
+      JWT_SECRET: ${COMMUNITY_DEV_JWT_SECRET:?Run ./scripts/dev-up}
+      MINIO_ENDPOINT: minio:9000
+      MINIO_ACCESS_KEY: community-local
+      MINIO_SECRET_KEY: ${COMMUNITY_DEV_MINIO_PASSWORD:?Run ./scripts/dev-up}
+      CODE_EXECUTOR_API_URL: ${COMMUNITY_JUDGE0_URL:-http://127.0.0.1:9}
+    depends_on:
+      mysql:
+        condition: service_healthy
+      minio:
+        condition: service_healthy
+    healthcheck:
+      test: [CMD, wget, -Y, 'off', -q, -O, /dev/null, 'http://127.0.0.1:3001/ready']
+      interval: 3s
+      timeout: 3s
+      retries: 20
+
+  web:
+    build:
+      context: ${COMMUNITY_WEB_CONTEXT:?Run ./scripts/dev-up}
+    ports:
+      - '127.0.0.1:3000:80'
+    depends_on:
+      api:
+        condition: service_healthy
+    healthcheck:
+      test: [CMD, wget, -Y, 'off', -q, -O, /dev/null, 'http://127.0.0.1/ready']
+      interval: 3s
+      timeout: 3s
+      retries: 20
+
+volumes:
+  mysql-data:
+  minio-data:

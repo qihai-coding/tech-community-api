@@ -37,6 +37,10 @@ log/
 .env.development.local
 .env.test.local
 .env.production.local
+/.dev/
+/tests/browser/node_modules/
+/tests/browser/playwright-report/
+/tests/browser/test-results/
 
 # Database files
 *.db
