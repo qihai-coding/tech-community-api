@@ -151,6 +151,7 @@ test('two accounts share a single realtime connection each and keep data after r
     const publication = await published
     expect(publication.status()).toBe(201)
     const { resource_id: resourceId } = (await publication.json()).data
+    await expect(alice.page).toHaveURL(new RegExp(`/resources/${resourceId}$`))
     await expect.poll(() => matchingToasts(bob.page, resourceTitle)).toHaveLength(1)
     await bob.page.getByRole('link', { name: '📱 首页' }).click()
     await expect(bob.page).toHaveURL(/\/home$/)
