@@ -170,7 +170,7 @@ test('two accounts share a single realtime connection each and keep data after r
 
     await readResource(bob.page, resourceId, contents)
     for (const account of [alice, bob]) {
-      await account.page.getByRole('link', { name: '💬 聊天室', exact: true }).click()
+      await account.page.getByRole('navigation').getByRole('link', { name: '💬 聊天室', exact: true }).click()
       await expect(account.page.getByText('已连接', { exact: true })).toBeVisible()
       await expect.poll(() => account.active().length).toBe(1)
     }
