@@ -59,6 +59,8 @@ cd tech-community-api
 
 Open http://127.0.0.1:3000 and register a local test account. Compose starts the pinned web frontend, API, MySQL 8.4 and MinIO. The frontend proxies `/api` and WebSockets on the same origin. MinIO objects are served on loopback port 9000. On the first run, `sql/init_all_tables.sql` initializes the empty database, and the API creates the seven storage buckets.
 
+From the host, open `http://127.0.0.1:3000/health`. The frontend forwards the request to the API, which returns `{"status":"healthy"}` when the database check passes. By default, port `3001` is only available inside the container network.
+
 Use test data in this stack. The script generates local credentials in the Git-ignored `.dev/` directory and reuses them on subsequent runs. `./scripts/dev-up down` stops the stack and retains the MySQL and MinIO volumes. Run `./scripts/dev-up` to bring it back. For online execution, set `COMMUNITY_JUDGE0_URL` to a Judge0 service reachable from the API container.
 
 The frontend commit is recorded in `scripts/web-revision`. To develop against a local checkout, use `COMMUNITY_WEB_CHECKOUT=/path/to/tech-community-web ./scripts/dev-up` and keep the same setting for subsequent stack commands.
@@ -172,7 +174,7 @@ docs/assets/        Repository cover and editable vector source
 ## Runtime notes
 
 - Administrator access is determined by the configured username list. The initializer logs the username and email for newly created accounts. The initial password comes from local configuration or `ADMIN_INITIAL_PASSWORD` and should be changed after first login. See the [initializer](internal/bootstrap/init_admin.go).
-- The companion frontend's home-page content notifications currently use `/api/ws`, while this backend registers `/api/chat/ws`. This notification path needs alignment and integration testing; the chat service uses the latter.
+- After sign-in, chat and home page notifications for articles, resources and code snippets share one `/api/chat/ws` connection. If both stop receiving messages, check that the reverse proxy forwards WebSocket upgrade requests for this path.
 - Uploads and image display require the application and browser to reach the appropriate storage addresses. Update each bucket URL when changing the storage host.
 - Implemented rate limits, caches and metrics are not capacity benchmarks. The cover is an architecture illustration; deployment, business workflows and performance need validation in the target environment.
 

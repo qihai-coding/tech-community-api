@@ -59,6 +59,8 @@ cd tech-community-api
 
 打开 `http://127.0.0.1:3000`，注册本地测试账号即可使用。Compose 启动固定版本的前端、API、MySQL 8.4 和 MinIO。前端提供同源 `/api` 和 WebSocket 代理，MinIO 对象通过本机 `127.0.0.1:9000` 读取。首次启动会用 `sql/init_all_tables.sql` 初始化空数据库，然后由 API 创建七个存储桶。
 
+在宿主机上访问 `http://127.0.0.1:3000/health`，前端会将请求转发给后端。数据库检查通过时返回 `{"status":"healthy"}`。默认配置下，后端的 `3001` 端口仅在容器网络内可用。
+
 本地开发仅使用测试数据。脚本在 Git 忽略的 `.dev/` 目录生成并复用本地凭据。`./scripts/dev-up down` 停止服务并保留 MySQL、MinIO 的数据卷，重新运行 `./scripts/dev-up` 即可恢复。在线执行代码时可设置 `COMMUNITY_JUDGE0_URL` 指向容器可访问的 Judge0 服务。
 
 前端版本固定在 `scripts/web-revision`。联调前端改动时，可运行 `COMMUNITY_WEB_CHECKOUT=/path/to/tech-community-web ./scripts/dev-up` 使用本机前端检出，后续管理命令也沿用该设置。
@@ -172,7 +174,7 @@ docs/assets/        仓库展示封面与可编辑矢量源图
 ## 运行说明
 
 - 管理员权限依据配置的用户名列表判定。管理员初始化成功时记录用户名和邮箱。初始密码来自本地配置或 `ADMIN_INITIAL_PASSWORD`，首次登录后应修改。相关行为见[初始化实现](internal/bootstrap/init_admin.go)。
-- 当前配套前端的首页内容通知使用 `/api/ws`，后端实际注册 `/api/chat/ws`；该通知链路需对齐并联调，聊天室使用后者。
+- 登录后，首页的文章、资源和代码通知与聊天室共用 `/api/chat/ws` 连接。如果聊天和通知都收不到消息，先检查反向代理是否为该路径转发了 WebSocket（双向实时通信）升级请求。
 - 上传与图片展示需要应用和浏览器都能访问相应的存储地址；配置存储服务地址时，也要同步更新各桶的访问地址。
 - 已实现的限流、缓存和指标不等于经过容量验收。封面为架构示意；完整部署、业务流程与性能需要在实际环境验证。
 
